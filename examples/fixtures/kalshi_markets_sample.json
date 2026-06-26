@@ -1,0 +1,16 @@
+[
+  {
+    "ticker": "KX-FEDCUT-26JUL",
+    "event_ticker": "KX-FEDCUT",
+    "title": "Fed cuts rates by July 2026?",
+    "category": "Economics",
+    "status": "open",
+    "close_time": "2026-07-31T00:00:00Z",
+    "yes_bid_dollars": "0.60",
+    "yes_ask_dollars": "0.66",
+    "last_price_dollars": "0.63",
+    "volume_24h": 950,
+    "volume": 4100,
+    "liquidity_dollars": "2200"
+  }
+]

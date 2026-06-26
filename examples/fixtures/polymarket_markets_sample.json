@@ -1,0 +1,16 @@
+[
+  {
+    "id": "pm-fed-july-cut",
+    "conditionId": "cond-fed-july-cut",
+    "question": "Will the Fed cut rates by July 2026?",
+    "category": "Economics",
+    "active": true,
+    "closed": false,
+    "endDate": "2026-07-31T00:00:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "outcomePrices": "[\"0.64\", \"0.36\"]",
+    "volume24hr": "1200",
+    "volumeNum": "20000",
+    "liquidityNum": "3000"
+  }
+]
