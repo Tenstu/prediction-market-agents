@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -8,11 +9,20 @@ import typer
 
 from predmarket.agents.judge import RuleBasedJudge
 from predmarket.analysis.scoring import score_markets
+from predmarket.data_sources.errors import MarketDataError
+from predmarket.data_sources.kalshi import KalshiDataSource
+from predmarket.data_sources.polymarket import PolymarketDataSource
 from predmarket.models import MarketSnapshot
 from predmarket.normalize.mapper import normalize_kalshi_market, normalize_polymarket_market
 from predmarket.reports.render import render_markdown_report
 
 app = typer.Typer(help="Prediction market data adapters and signal analysis.", no_args_is_help=True)
+
+
+class ExchangeChoice(StrEnum):
+    polymarket = "polymarket"
+    kalshi = "kalshi"
+    all = "all"
 
 
 @app.callback()
@@ -33,6 +43,68 @@ def demo(
 
     output_files = run_demo(fixtures=fixtures, out=out)
     typer.echo(f"Wrote {len(output_files)} demo files to {out}")
+
+
+@app.command()
+def fetch(
+    exchange: Annotated[
+        ExchangeChoice,
+        typer.Option(help="Which exchange to read from: polymarket, kalshi, or all."),
+    ] = ExchangeChoice.all,
+    limit: Annotated[
+        int, typer.Option(help="Maximum number of markets to fetch per exchange.")
+    ] = 20,
+    out: Annotated[Path, typer.Option(help="Output JSON path for the normalized snapshot.")] = Path(
+        "live_snapshot.json"
+    ),
+) -> None:
+    """Fetch a read-only normalized market snapshot from live REST endpoints.
+
+    This command never trades, signs requests, or needs an API key. It is the
+    only networked command; the default `demo` command is fully offline.
+    Network, HTTP, and parse failures produce a clear error message (exit 1)
+    rather than a traceback. For `--exchange all`, exchanges that succeed are
+    still written; only total failure aborts.
+    """
+
+    targets = {
+        ExchangeChoice.polymarket: PolymarketDataSource,
+        ExchangeChoice.kalshi: KalshiDataSource,
+    }
+    if exchange is ExchangeChoice.all:
+        selected = list(targets.items())
+    else:
+        selected = [(exchange, targets[exchange])]
+
+    snapshots: list[MarketSnapshot] = []
+    failures: list[str] = []
+    for choice, source_cls in selected:
+        name = choice.value
+        try:
+            with source_cls() as source:
+                fetched = source.fetch_markets(limit=limit)
+            snapshots.extend(fetched)
+            typer.echo(f"Fetched {len(fetched)} {name} markets.")
+        except MarketDataError as exc:
+            failures.append(str(exc))
+
+    if not snapshots:
+        # Total failure: surface a clear, non-traceback error.
+        detail = "; ".join(failures) if failures else "No markets returned."
+        typer.echo(
+            f"Error: could not fetch any markets. {detail}\n"
+            "The default demo command runs fully offline: "
+            "python -m predmarket.cli demo",
+            err=True,
+        )
+        raise typer.Exit(code=1)
+
+    out.parent.mkdir(parents=True, exist_ok=True)
+    payload = [market.model_dump(mode="json") for market in snapshots]
+    out.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    typer.echo(f"Wrote {len(snapshots)} markets to {out}")
+    for message in failures:
+        typer.echo(f"Warning: {message}", err=True)
 
 
 def run_demo(fixtures: Path, out: Path) -> list[Path]:
@@ -64,8 +136,10 @@ def run_demo(fixtures: Path, out: Path) -> list[Path]:
 
 
 def _load_current_markets(fixtures: Path) -> list[MarketSnapshot]:
-    polymarket_payloads = _read_json_list(fixtures / "polymarket_markets_sample.json")
-    kalshi_payloads = _read_json_list(fixtures / "kalshi_markets_sample.json")
+    polymarket_path = fixtures / "polymarket_markets_sample.json"
+    kalshi_path = fixtures / "kalshi_markets_sample.json"
+    polymarket_payloads = _read_required_json_list(polymarket_path)
+    kalshi_payloads = _read_required_json_list(kalshi_path)
     return [
         *[normalize_polymarket_market(payload) for payload in polymarket_payloads],
         *[normalize_kalshi_market(payload) for payload in kalshi_payloads],
@@ -75,19 +149,45 @@ def _load_current_markets(fixtures: Path) -> list[MarketSnapshot]:
 def _load_previous_markets(fixtures: Path) -> list[MarketSnapshot]:
     path = fixtures / "previous_snapshot_sample.json"
     if not path.exists():
-        return []
-    rows = _read_json_list(path)
+        return []  # the baseline snapshot is optional
+    rows = _read_optional_json_list(path)
     return [MarketSnapshot.model_validate(row) for row in rows]
 
 
-def _read_json_list(path: Path) -> list[dict[str, Any]]:
+def _read_required_json_list(path: Path) -> list[dict[str, Any]]:
+    """Strictly load a required fixture. Missing/empty/bad files fail loudly."""
+    if not path.exists():
+        raise typer.BadParameter(
+            f"Required fixture not found: {path}. "
+            "Provide a fixtures directory with polymarket_markets_sample.json and "
+            "kalshi_markets_sample.json."
+        )
+    rows = _parse_json_list(path)
+    if not rows:
+        raise typer.BadParameter(
+            f"Required fixture is empty: {path}. Expected a non-empty JSON list."
+        )
+    return rows
+
+
+def _read_optional_json_list(path: Path) -> list[dict[str, Any]]:
+    """Load an optional fixture. Missing is allowed; bad JSON still fails loudly."""
     if not path.exists():
         return []
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    return _parse_json_list(path)
+
+
+def _parse_json_list(path: Path) -> list[dict[str, Any]]:
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise typer.BadParameter(f"Fixture {path} is not valid JSON: {exc.msg}") from exc
     if isinstance(payload, dict):
         payload = payload.get("markets", [])
     if not isinstance(payload, list):
-        raise typer.BadParameter(f"{path} must contain a JSON list or object with a markets list.")
+        raise typer.BadParameter(
+            f"{path} must contain a JSON list or object with a markets list."
+        )
     return [row for row in payload if isinstance(row, dict)]
 
 

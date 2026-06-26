@@ -9,7 +9,7 @@ description = "Prediction market data adapters and signal analysis for Polymarke
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "Your Name" }]
+authors = [{ name = "Tenstu" }]
 dependencies = [
   "httpx>=0.27",
   "pydantic>=2.7",
@@ -31,7 +31,8 @@ packages = ["src/predmarket"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-addopts = "--basetemp=.pytest_tmp"
+# Intentionally no pinned --basetemp: pytest writes to the OS temp dir by
+# default so the repo stays clean. Reviewers run a plain `pytest` safely.
 
 [tool.ruff]
 line-length = 100

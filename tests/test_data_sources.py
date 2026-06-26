@@ -1,7 +1,17 @@
 import httpx
+import pytest
 
+from predmarket.data_sources.errors import (
+    DataSourceHttpError,
+    DataSourceInvalidPayload,
+    DataSourceTimeout,
+)
 from predmarket.data_sources.kalshi import KalshiDataSource
 from predmarket.data_sources.polymarket import PolymarketDataSource
+
+
+def _client(handler) -> httpx.Client:
+    return httpx.Client(transport=httpx.MockTransport(handler))
 
 
 def test_polymarket_data_source_fetches_gamma_markets_and_normalizes():
@@ -76,3 +86,84 @@ def test_kalshi_data_source_fetches_open_markets_and_normalizes():
     assert markets[0].market_id == "KX-RAIN"
     assert seen_requests[0].url.path == "/trade-api/v2/markets"
     assert dict(seen_requests[0].url.params) == {"status": "open", "limit": "2"}
+
+
+# --- Error handling: every transport/parse failure maps to a typed error, never a traceback. ---
+
+
+@pytest.mark.parametrize(
+    "source_cls, base_url",
+    [
+        (PolymarketDataSource, "https://gamma-api.polymarket.com"),
+        (KalshiDataSource, "https://external-api.kalshi.com/trade-api/v2"),
+    ],
+)
+def test_timeout_is_wrapped_as_datasource_timeout(source_cls, base_url):
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("simulated", request=request)
+
+    source = source_cls(client=_client(handler), base_url=base_url)
+    with pytest.raises(DataSourceTimeout) as exc_info:
+        source.fetch_markets(limit=1)
+    assert exc_info.value.exchange in {"polymarket", "kalshi"}
+
+
+@pytest.mark.parametrize(
+    "source_cls, base_url",
+    [
+        (PolymarketDataSource, "https://gamma-api.polymarket.com"),
+        (KalshiDataSource, "https://external-api.kalshi.com/trade-api/v2"),
+    ],
+)
+def test_http_error_status_is_wrapped(source_cls, base_url):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, text="unavailable")
+
+    source = source_cls(client=_client(handler), base_url=base_url)
+    with pytest.raises(DataSourceHttpError) as exc_info:
+        source.fetch_markets(limit=1)
+    assert exc_info.value.status_code == 503
+
+
+@pytest.mark.parametrize(
+    "source_cls, base_url",
+    [
+        (PolymarketDataSource, "https://gamma-api.polymarket.com"),
+        (KalshiDataSource, "https://external-api.kalshi.com/trade-api/v2"),
+    ],
+)
+def test_invalid_json_is_wrapped(source_cls, base_url):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, text="<<not json>>")
+
+    source = source_cls(client=_client(handler), base_url=base_url)
+    with pytest.raises(DataSourceInvalidPayload):
+        source.fetch_markets(limit=1)
+
+
+@pytest.mark.parametrize(
+    "source_cls, base_url",
+    [
+        (PolymarketDataSource, "https://gamma-api.polymarket.com"),
+        (KalshiDataSource, "https://external-api.kalshi.com/trade-api/v2"),
+    ],
+)
+def test_unexpected_payload_shape_is_wrapped(source_cls, base_url):
+    def handler(request: httpx.Request) -> httpx.Response:
+        # A bare string is neither a list nor {"markets": [...]}.
+        return httpx.Response(200, json="unexpected")
+
+    source = source_cls(client=_client(handler), base_url=base_url)
+    with pytest.raises(DataSourceInvalidPayload):
+        source.fetch_markets(limit=1)
+
+
+def test_connection_error_is_wrapped_as_http_error():
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("no route", request=request)
+
+    source = PolymarketDataSource(
+        client=_client(handler), base_url="https://gamma-api.polymarket.com"
+    )
+    with pytest.raises(DataSourceHttpError):
+        source.fetch_markets(limit=1)

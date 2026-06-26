@@ -1,0 +1,28 @@
+[
+  {
+    "decision": "investigate",
+    "confidence": "0.85",
+    "summary": "2 signals and 0 risk flags detected.",
+    "bull_case": "Positive signals include probability_jump, volume_spike.",
+    "bear_case": "No major liquidity or spread risk flag detected.",
+    "risk_notes": [],
+    "next_actions": [
+      "Compare related markets",
+      "Check latest news catalyst"
+    ],
+    "market_id": "pm-fed-july-cut"
+  },
+  {
+    "decision": "investigate",
+    "confidence": "0.85",
+    "summary": "2 signals and 0 risk flags detected.",
+    "bull_case": "Positive signals include probability_jump, volume_spike.",
+    "bear_case": "No major liquidity or spread risk flag detected.",
+    "risk_notes": [],
+    "next_actions": [
+      "Compare related markets",
+      "Check latest news catalyst"
+    ],
+    "market_id": "KX-FEDCUT-26JUL"
+  }
+]

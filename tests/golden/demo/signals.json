@@ -1,0 +1,170 @@
+[
+  {
+    "market_id": "pm-fed-july-cut",
+    "exchange": "polymarket",
+    "title": "Will the Fed cut rates by July 2026?",
+    "score": "0.85",
+    "signals": [
+      "probability_jump",
+      "volume_spike"
+    ],
+    "rationale": "2 signals detected; 0 risk flags detected.",
+    "risk_flags": [],
+    "probability_moves": [
+      {
+        "market_id": "pm-fed-july-cut",
+        "outcome_id": "pm-fed-july-cut:Yes",
+        "outcome_name": "Yes",
+        "previous_probability": "0.50",
+        "current_probability": "0.64",
+        "delta": "0.14",
+        "abs_delta": "0.14",
+        "direction": "up",
+        "momentum_label": "sharp_up"
+      },
+      {
+        "market_id": "pm-fed-july-cut",
+        "outcome_id": "pm-fed-july-cut:No",
+        "outcome_name": "No",
+        "previous_probability": "0.50",
+        "current_probability": "0.36",
+        "delta": "-0.14",
+        "abs_delta": "0.14",
+        "direction": "down",
+        "momentum_label": "sharp_down"
+      }
+    ],
+    "snapshot": {
+      "exchange": "polymarket",
+      "market_id": "pm-fed-july-cut",
+      "event_id": "cond-fed-july-cut",
+      "title": "Will the Fed cut rates by July 2026?",
+      "category": "Economics",
+      "status": "open",
+      "close_time": "2026-07-31T00:00:00Z",
+      "outcomes": [
+        {
+          "outcome_id": "pm-fed-july-cut:Yes",
+          "name": "Yes",
+          "probability": "0.64",
+          "best_bid": null,
+          "best_ask": null,
+          "last_price": "0.64",
+          "spread": null,
+          "timestamp": null
+        },
+        {
+          "outcome_id": "pm-fed-july-cut:No",
+          "name": "No",
+          "probability": "0.36",
+          "best_bid": null,
+          "best_ask": null,
+          "last_price": "0.36",
+          "spread": null,
+          "timestamp": null
+        }
+      ],
+      "volume_24h": "1200",
+      "total_volume": "20000",
+      "liquidity": "3000",
+      "raw": {
+        "id": "pm-fed-july-cut",
+        "conditionId": "cond-fed-july-cut",
+        "question": "Will the Fed cut rates by July 2026?",
+        "category": "Economics",
+        "active": true,
+        "closed": false,
+        "endDate": "2026-07-31T00:00:00Z",
+        "outcomes": "[\"Yes\", \"No\"]",
+        "outcomePrices": "[\"0.64\", \"0.36\"]",
+        "volume24hr": "1200",
+        "volumeNum": "20000",
+        "liquidityNum": "3000"
+      }
+    }
+  },
+  {
+    "market_id": "KX-FEDCUT-26JUL",
+    "exchange": "kalshi",
+    "title": "Fed cuts rates by July 2026?",
+    "score": "0.85",
+    "signals": [
+      "probability_jump",
+      "volume_spike"
+    ],
+    "rationale": "2 signals detected; 0 risk flags detected.",
+    "risk_flags": [],
+    "probability_moves": [
+      {
+        "market_id": "KX-FEDCUT-26JUL",
+        "outcome_id": "KX-FEDCUT-26JUL:YES",
+        "outcome_name": "Yes",
+        "previous_probability": "0.52",
+        "current_probability": "0.63",
+        "delta": "0.11",
+        "abs_delta": "0.11",
+        "direction": "up",
+        "momentum_label": "sharp_up"
+      },
+      {
+        "market_id": "KX-FEDCUT-26JUL",
+        "outcome_id": "KX-FEDCUT-26JUL:NO",
+        "outcome_name": "No",
+        "previous_probability": "0.48",
+        "current_probability": "0.37",
+        "delta": "-0.11",
+        "abs_delta": "0.11",
+        "direction": "down",
+        "momentum_label": "sharp_down"
+      }
+    ],
+    "snapshot": {
+      "exchange": "kalshi",
+      "market_id": "KX-FEDCUT-26JUL",
+      "event_id": "KX-FEDCUT",
+      "title": "Fed cuts rates by July 2026?",
+      "category": "Economics",
+      "status": "open",
+      "close_time": "2026-07-31T00:00:00Z",
+      "outcomes": [
+        {
+          "outcome_id": "KX-FEDCUT-26JUL:YES",
+          "name": "Yes",
+          "probability": "0.63",
+          "best_bid": "0.60",
+          "best_ask": "0.66",
+          "last_price": "0.63",
+          "spread": "0.06",
+          "timestamp": null
+        },
+        {
+          "outcome_id": "KX-FEDCUT-26JUL:NO",
+          "name": "No",
+          "probability": "0.37",
+          "best_bid": "0.34",
+          "best_ask": "0.40",
+          "last_price": "0.37",
+          "spread": "0.06",
+          "timestamp": null
+        }
+      ],
+      "volume_24h": "950",
+      "total_volume": "4100",
+      "liquidity": "2200",
+      "raw": {
+        "ticker": "KX-FEDCUT-26JUL",
+        "event_ticker": "KX-FEDCUT",
+        "title": "Fed cuts rates by July 2026?",
+        "category": "Economics",
+        "status": "open",
+        "close_time": "2026-07-31T00:00:00Z",
+        "yes_bid_dollars": "0.60",
+        "yes_ask_dollars": "0.66",
+        "last_price_dollars": "0.63",
+        "volume_24h": 950,
+        "volume": 4100,
+        "liquidity_dollars": "2200"
+      }
+    }
+  }
+]
