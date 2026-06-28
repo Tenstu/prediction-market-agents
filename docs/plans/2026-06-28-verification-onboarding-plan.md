@@ -6,6 +6,27 @@ Scope: summarize the current verification and new-user onboarding review, then
 turn the gaps into an executable plan. This document is a plan only; it does not
 change runtime behavior, CI, or README wording yet.
 
+## Working-Tree Prerequisite
+
+The current working tree contains an uncommitted feature batch that is
+out of scope for this plan but constrains how these doc/verification changes
+are committed:
+
+- New modules: `src/predmarket/storage.py`, `src/predmarket/analysis/matching.py`
+- New tests: `tests/test_matching.py`, `tests/test_storage.py`
+- Regenerated golden + example artifacts: `tests/golden/demo/*`,
+  `examples/outputs/*`, `examples/fixtures/*`
+- Modified source touched by the feature: `src/predmarket/agents/judge.py`,
+  `src/predmarket/analysis/{anomaly,scoring}.py`, `src/predmarket/cli.py`,
+  `src/predmarket/models.py`, `src/predmarket/reports/render.py`
+- Modified docs/examples reflecting the feature: `docs/*`, `examples/*`,
+  `tests/test_cli.py`
+
+The current "61 passed" count **includes** these uncommitted tests. Commit rule
+for this plan: a docs commit must stage explicit doc/script paths only, and the
+feature batch must be committed separately first as a `feat:` commit. Never mix
+the two. Do not revert the existing working-tree changes.
+
 ## Current Answer
 
 The project already has a credible offline verification path, but it is not yet
@@ -66,14 +87,22 @@ wrapper.
 3. Golden tests protect deterministic output, but the public verification story
    is split across `README.md`, `docs/harness.md`, `docs/scoring.md`, and
    `docs/review-process.md`.
-4. `docs/review-findings.md` still contains stale evidence such as "37 passed",
-   while the current suite has 61 passing tests.
+4. Test-count drift is hardcoded in **two** places, not one:
+   `docs/review-findings.md` ("37 passed") **and** `docs/scoring.md` (the
+   command comment `# 61 passed, no network, no key`). Both will drift on the
+   next test addition. Prefer removing the fixed counts over updating them to
+   "61".
 5. There is no one-command local verification wrapper for reviewers, such as
    `scripts/verify.ps1`, `scripts/verify.sh`, `Makefile`, `justfile`, `tox`, or
    `nox`.
 6. No coverage, type-check, dependency audit, or packaging smoke check is part
    of the default process. These are not mandatory for the current project
    size, but they are useful release-hardening candidates.
+7. `LICENSE` line 3 still reads `Copyright (c) 2026 Your Name`. The earlier
+   review (M1 in `docs/review-findings.md`) fixed the README badge and
+   `pyproject.toml` author but **missed `LICENSE`**, and M1 was marked
+   "Resolved 2026-06-26" too early. This is a concrete placeholder bug, not a
+   conditional one.
 
 ### New-User Onboarding Gaps
 
@@ -128,12 +157,20 @@ Tasks:
    predmarket --help
    ```
 
-5. Keep `python -m predmarket.cli ...` as the fallback command, but make
-   `predmarket ...` the primary installed CLI path.
-6. Add the no-key offline demo command:
+5. **Do not change the documented primary command path.** Keep
+   `python -m predmarket.cli ...` as the primary form everywhere (it is already
+   consistent across `harness.md`, `scoring.md`, `review-process.md`, and
+   README). In the new install section, add one line noting that the editable
+   install also exposes a `predmarket ...` shorthand; do **not** rewrite the
+   existing reviewer-path commands to `predmarket ...`, because a partial
+   rewrite would create exactly the cross-doc inconsistency this plan lists as
+   a gap. The fresh-clone install snippets may use `predmarket --help` as the
+   post-install smoke check only.
+6. Add the no-key offline demo command (keep the `python -m` form to match the
+   rest of the docs):
 
    ```powershell
-   predmarket demo --fixtures examples/fixtures --out examples/outputs
+   python -m predmarket.cli demo --fixtures examples/fixtures --out examples/outputs
    ```
 
 Acceptance criteria:
@@ -149,21 +186,14 @@ Files:
 
 - `README.md`
 - `.env.example`
-- `src/predmarket/config.py` if choosing auto-load behavior
-- `pyproject.toml` if adding a dependency
 
-Decision:
-
-- Conservative path: keep `os.getenv(...)` only and document that `.env` is a
-  template, not auto-loaded.
-- Convenience path: add `python-dotenv` and call `load_dotenv()` in the CLI or
-  config loading path.
-
-Recommended first step:
-
-Use the conservative path unless there is a strong reason to add a dependency.
-It preserves the current lightweight package contract and avoids surprising
-environment loading.
+Decision: take the **conservative path only**. Keep `os.getenv(...)` in
+`src/predmarket/config.py`, do not add `python-dotenv`, and document that
+`.env.example` is a template copied into the shell environment manually, never
+auto-loaded. The convenience auto-load path is out of scope: it adds a runtime
+dependency and silent env mutation that conflicts with this project's
+read-only, lightweight, offline-safe contract. (If it is ever revisited, it
+would be a separate feature with its own tests — not part of this plan.)
 
 Tasks:
 
@@ -181,9 +211,6 @@ Tasks:
    ```bash
    export PREDMARKET_HTTP_TIMEOUT=10
    ```
-
-4. If auto-loading is later selected, add tests proving `.env` values override
-   defaults without leaking secrets or requiring real keys.
 
 Acceptance criteria:
 
@@ -221,12 +248,20 @@ Tasks:
      run: git diff --check
    ```
 
-3. Add CI offline demo smoke:
+3. Add CI offline demo smoke. **Do not** write into `.pytest_tmp/` here — that
+   directory is a Windows OS-temp-permission workaround documented in
+   `harness.md`, and CI runs on `ubuntu-latest` where the OS temp dir is fine.
+   Using `.pytest_tmp/` in Linux CI would mis-port a Windows-only convention.
+   Write to a normal throwaway path instead, and do not commit it:
 
    ```yaml
    - name: Offline demo smoke
      run: python -m predmarket.cli demo --fixtures examples/fixtures --out .pytest_tmp/ci-demo
    ```
+
+   (`.pytest_tmp/` is gitignored, so this output will not pollute the repo; the
+   point is that the *local wrapper* is the only place that needs the Windows
+   basetemp story — CI just needs the demo to exit zero and write 4 files.)
 
 4. Add a Windows-friendly local wrapper:
 
@@ -253,25 +288,33 @@ Files:
 - `docs/review-findings.md`
 - `docs/review-process.md`
 - `docs/scoring.md`
-- optional `LICENSE`
+- `LICENSE`
 - optional `resume/resume.md` if present
 
 Tasks:
 
-1. Update stale "37 passed" references to the current test count or remove
-   fixed counts entirely to avoid future drift.
+1. Remove hardcoded test counts (do not update them). Two confirmed sites:
+   `docs/review-findings.md` ("37 passed") and `docs/scoring.md` (the
+   `# 61 passed, no network, no key` command comment). Drop the numbers so the
+   docs do not drift on the next test addition.
 2. Add troubleshooting entries:
    Python version mismatch, virtualenv activation, `predmarket` not found,
    Windows pytest temp permissions, live fetch network failures, and `.env`
    expectations.
 3. Keep reviewer-facing verification commands consistent across README,
-   `docs/harness.md`, `docs/scoring.md`, and `docs/review-process.md`.
-4. Fix publication polish issues such as a placeholder `LICENSE` author if it
-   still exists in the current tree.
+   `docs/harness.md`, `docs/scoring.md`, and `docs/review-process.md`. (Phase 1
+   deliberately keeps `python -m predmarket.cli` as the primary form, so this
+   task should be a consistency *check*, not a rewrite to `predmarket ...`.)
+4. Fix the `LICENSE` author placeholder: line 3 currently reads
+   `Copyright (c) 2026 Your Name` and must be updated to `Tenstu` (matching
+   `pyproject.toml` and the README badge). Then correct M1 in
+   `docs/review-findings.md`, which is marked "Resolved 2026-06-26" but did not
+   actually cover `LICENSE`. This is **mandatory**, not optional.
 
 Acceptance criteria:
 
 - No doc claims contradict current verification output.
+- `LICENSE` copyright holder matches `pyproject.toml` / README badge.
 - Troubleshooting sends Windows users to the repo-local pytest basetemp command.
 - New-user docs do not imply live network access is required.
 
@@ -285,7 +328,11 @@ Files:
 
 Candidates:
 
-1. Add a packaging smoke check:
+1. Add a packaging smoke check. **Promote this above the others** for this
+   round: the working tree just added two new modules (`storage.py`,
+   `analysis/matching.py`), so the cheapest real "did we break packaging?"
+   signal is `pip install -e ".[dev]"` then `predmarket --help`. This has more
+   current value than mypy/coverage and is already part of the reviewer path:
 
    ```powershell
    python -m pip install -e ".[dev]"
