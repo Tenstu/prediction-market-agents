@@ -1,6 +1,5 @@
 # Prediction Market Agents
 
-<!-- x-release-please-set-version: badge placeholder, see ci.yml -->
 ![CI](https://github.com/Tenstu/prediction-market-agents/actions/workflows/ci.yml/badge.svg)
 
 Lightweight prediction-market data adapters and analysis framework for Polymarket and Kalshi. The project is inspired by the layered architecture of TradingAgents, but is intentionally small: read-only data ingestion, normalization, cross-exchange signal analysis, and a structured agent judgment layer.
@@ -9,9 +8,37 @@ Unlike TradingAgents (a general multi-agent trading framework), this project foc
 
 Educational and research use only. This repository does not trade, sign requests, manage wallets, or provide financial advice.
 
-> **For take-home reviewers**: the [5-minute path](#5-minute-reviewer-path) and
-> [scoring guide](docs/scoring.md) below let you verify the project with no API
-> key and no network access.
+> **For take-home reviewers**: the [5-minute path](#5-minute-reviewer-path)
+> below lets you verify the project with no API key and no network access.
+
+## Project Story
+
+Prediction markets can list the same real-world event on multiple exchanges,
+but the listings rarely line up perfectly: titles differ, close dates drift,
+liquidity varies, and bid/ask spreads can make a raw probability gap misleading.
+This project turns that messy comparison into a small, auditable pipeline.
+
+The core workflow is:
+
+```text
+fixtures or read-only live snapshots
+  -> normalize Polymarket / Kalshi payloads into one schema
+  -> track probability, liquidity, volume, and spread signals
+  -> match likely same-event markets across exchanges
+  -> suppress unreliable gaps from low-liquidity or wide-spread books
+  -> emit structured decisions and reviewer-friendly artifacts
+```
+
+The signature signal is `cross_exchange_mismatch`, for example
+`cross_exchange_mismatch:polymarket=0.35|kalshi=0.55|gap=0.20`. It means
+"investigate whether these two market definitions and prices disagree"; it does
+not mean "place a trade".
+
+For an interviewer, the important engineering story is not a large trading
+system. It is scope discipline: a deterministic offline harness, byte-level
+golden artifacts, typed provider boundaries, a local storage sidecar for audit
+evidence, and explicit refusal to add orders, signing, wallets, portfolio
+management, or financial advice.
 
 ## What It Does
 
@@ -59,9 +86,8 @@ predmarket --help
 
 The editable install (`pip install -e ".[dev]"`) also exposes a `predmarket`
 console script, so `predmarket ...` and `python -m predmarket.cli ...` are
-equivalent. The rest of this README and the docs use the `python -m
-predmarket.cli` form, since it works even before the console script is on
-`PATH`.
+equivalent. The rest of this README uses the `python -m predmarket.cli` form,
+since it works even before the console script is on `PATH`.
 
 ### Run the offline demo (no key, no network)
 
@@ -100,7 +126,7 @@ Optional local run storage is a sidecar, not part of the default demo contract:
 
 ```powershell
 python -m predmarket.cli demo --fixtures examples/fixtures --out examples/outputs `
-  --storage-dir .pytest_tmp/storage-review --run-id reviewer-demo
+  --storage-dir .pytest_tmp/storage-local --run-id local-demo
 ```
 
 That writes `manifest.json` plus JSONL evidence for `raw`, `normalized`,
@@ -110,9 +136,11 @@ That writes `manifest.json` plus JSONL evidence for `raw`, `normalized`,
 ## Live Demo / Offline Fallback
 
 `predmarket fetch` reads live read-only snapshots. It is the only networked
-command and is optional — on restricted networks it prints a clear one-line error
-and exits non-zero, never a traceback. The `demo` command is the fully offline
-equivalent and produces the same artifact shapes.
+command and is optional. Provider/network failures are reported as clear CLI
+errors instead of Python tracebacks; with `--exchange all`, partial provider
+success is still written and failed providers are reported as warnings. The
+`demo` command is the fully offline equivalent and produces the same artifact
+shapes.
 
 ```powershell
 # Optional and networked; allowed to fail cleanly on restricted networks.
@@ -157,8 +185,8 @@ The harness makes six explicit guarantees, each enforceable and verifiable:
 5. **No repo pollution** — pytest writes to the OS temp dir by default, not into the repo.
 6. **No trading surface** — read-only snapshot and analysis only.
 
-Full enforcement and verification matrix: [docs/harness.md](docs/harness.md).
-Reviewer scoring guide: [docs/scoring.md](docs/scoring.md).
+The 5-minute reviewer path above exercises these guarantees through the offline
+test suite, lint check, and deterministic demo artifact generation.
 
 ## API Boundary
 
@@ -239,7 +267,6 @@ tests/
 examples/
   fixtures/       # Deterministic sample provider payloads
   outputs/        # Regenerated demo outputs
-docs/             # Architecture, schema, harness, scoring notes
 resume/           # Author resume
 .github/          # CI workflow
 ```
@@ -306,7 +333,7 @@ next-actions list when a mismatch is detected.
 
   ```powershell
   if (!(Test-Path ".pytest_tmp")) { New-Item -ItemType Directory -Path ".pytest_tmp" | Out-Null }
-  python -B -m pytest -q -p no:cacheprovider --basetemp=.pytest_tmp/pytest-review
+  python -B -m pytest -q -p no:cacheprovider --basetemp=.pytest_tmp/pytest-local
   ```
 
 - **`.env` does not seem to take effect** — correct by design. `.env` is a

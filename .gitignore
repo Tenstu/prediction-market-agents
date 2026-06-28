@@ -1,6 +1,8 @@
 .serena/
 .codex/
 .agents/
+docs/
+skills/
 .venv/
 __pycache__/
 *.py[cod]

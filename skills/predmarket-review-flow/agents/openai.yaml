@@ -1,4 +1,0 @@
-interface:
-  display_name: "Predmarket Review Flow"
-  short_description: "Review prediction-market agent harness changes"
-  default_prompt: "Use $predmarket-review-flow to review this prediction-market agent repository and update docs with findings."

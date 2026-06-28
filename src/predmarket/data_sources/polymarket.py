@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-from collections.abc import Iterable
 from typing import Any
 
 import httpx
@@ -74,14 +73,25 @@ class PolymarketDataSource:
                 "Polymarket response payload was not a list or {markets: [...]} object.",
                 exchange=EXCHANGE,
             )
-        return [normalize_polymarket_market(row) for row in _iter_dicts(rows)]
+        market_rows = _validate_market_rows(rows)
+        return [normalize_polymarket_market(row) for row in market_rows]
 
     def close(self) -> None:
         if self._owns_client:
             self.client.close()
 
 
-def _iter_dicts(rows: Any) -> Iterable[dict[str, Any]]:
-    if not isinstance(rows, list):
-        return []
-    return [row for row in rows if isinstance(row, dict)]
+def _validate_market_rows(rows: list[Any]) -> list[dict[str, Any]]:
+    market_rows: list[dict[str, Any]] = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            raise DataSourceInvalidPayload(
+                f"Polymarket market row {index} was not an object.", exchange=EXCHANGE
+            )
+        if not (row.get("id") or row.get("conditionId")):
+            raise DataSourceInvalidPayload(
+                f"Polymarket market row {index} was missing id/conditionId.",
+                exchange=EXCHANGE,
+            )
+        market_rows.append(row)
+    return market_rows

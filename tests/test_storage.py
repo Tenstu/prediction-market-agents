@@ -75,7 +75,16 @@ def test_write_run_storage_creates_manifest_and_jsonl_artifacts(tmp_path):
         assert all(line.strip() for line in path.read_text(encoding="utf-8").splitlines())
 
 
-@pytest.mark.parametrize("run_id", ["", "../escape", "nested/run", "nested\\run", "."])
+@pytest.mark.parametrize("run_id", [
+    "",
+    "../escape",
+    "nested/run",
+    "nested\\run",
+    ".",
+    "C:foo",
+    "D:bar",
+    ":colon",
+])
 def test_write_run_storage_rejects_path_like_run_ids(tmp_path, run_id):
     with pytest.raises(StorageRunIdError):
         write_run_storage(
@@ -89,6 +98,38 @@ def test_write_run_storage_rejects_path_like_run_ids(tmp_path, run_id):
             matched_pairs=[],
             mismatches=[],
         )
+
+
+def test_write_run_storage_rejects_run_id_escaping_resolved_root(tmp_path):
+    """A run_id that resolves outside the storage root must be rejected."""
+    with pytest.raises(StorageRunIdError):
+        write_run_storage(
+            tmp_path,
+            "..\\outside",
+            source="demo",
+            raw_rows=[],
+            normalized=[],
+            signals=[],
+            decisions={},
+            matched_pairs=[],
+            mismatches=[],
+        )
+
+
+def test_write_run_storage_accepts_simple_run_id_and_resolves_within_root(tmp_path):
+    result = write_run_storage(
+        tmp_path,
+        "safe-run",
+        source="demo",
+        raw_rows=[],
+        normalized=[],
+        signals=[],
+        decisions={},
+        matched_pairs=[],
+        mismatches=[],
+    )
+    assert result.run_id == "safe-run"
+    assert result.run_dir == tmp_path.resolve() / "safe-run"
 
 
 def test_write_run_storage_rejects_existing_run_id(tmp_path):

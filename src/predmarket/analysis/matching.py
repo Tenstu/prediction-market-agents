@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 from predmarket.models import (
@@ -43,9 +43,12 @@ def _parse_close_time(value: str | None) -> datetime | None:
         return None
     try:
         text = value.rstrip("Z") if value.endswith("Z") else value
-        return datetime.fromisoformat(text)
+        dt = datetime.fromisoformat(text)
     except (ValueError, TypeError):
         return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def _close_time_compatible(

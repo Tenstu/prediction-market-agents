@@ -4,7 +4,7 @@
 
 .DESCRIPTION
   Runs the same core checks the badge-bearing CI job runs, but with the
-  Windows-friendly repo-local pytest basetemp so review evidence does not depend
+  Windows-friendly repo-local pytest basetemp so verification does not depend
   on OS temp-directory ACLs. Fails fast: the first failing command prints which
   step failed and exits non-zero, so a single run shows the root cause.
 
@@ -42,7 +42,7 @@ if (-not (Test-Path ".pytest_tmp")) {
 }
 
 Invoke-Step "pytest (offline, repo-local basetemp)" {
-    python -B -m pytest -q -p no:cacheprovider --basetemp=.pytest_tmp/pytest-review
+    python -B -m pytest -q -p no:cacheprovider --basetemp=.pytest_tmp/pytest-local
 }
 
 Invoke-Step "ruff lint" {
@@ -54,7 +54,7 @@ Invoke-Step "whitespace check (git diff --check)" {
 }
 
 Invoke-Step "offline demo smoke" {
-    python -m predmarket.cli demo --fixtures examples/fixtures --out .pytest_tmp/demo-review
+    python -m predmarket.cli demo --fixtures examples/fixtures --out .pytest_tmp/demo-local
 }
 
 Invoke-Step "CLI help" {

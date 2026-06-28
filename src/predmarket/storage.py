@@ -101,7 +101,12 @@ def write_run_storage(
 def prepare_run_directory(root: Path, run_id: str) -> tuple[str, Path]:
     """Validate storage target without creating files."""
     safe_run_id = _validate_run_id(run_id)
-    run_dir = root / safe_run_id
+    run_dir = (root / safe_run_id).resolve()
+    root_resolved = root.resolve()
+    try:
+        run_dir.relative_to(root_resolved)
+    except ValueError:
+        raise StorageRunIdError("run_id must not escape the storage root.") from None
     if run_dir.exists():
         raise StorageRunExistsError(f"storage run already exists: {run_dir}")
     return safe_run_id, run_dir
@@ -110,6 +115,10 @@ def prepare_run_directory(root: Path, run_id: str) -> tuple[str, Path]:
 def _validate_run_id(run_id: str) -> str:
     value = run_id.strip()
     if not value or value in {".", ".."} or "/" in value or "\\" in value:
+        raise StorageRunIdError(
+            "run_id must be a non-empty path segment, not a relative or nested path."
+        )
+    if ":" in value:
         raise StorageRunIdError(
             "run_id must be a non-empty path segment, not a relative or nested path."
         )

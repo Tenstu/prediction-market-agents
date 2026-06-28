@@ -112,13 +112,20 @@ def fetch(
     failures: list[str] = []
     for choice, source_cls in selected:
         name = choice.value
+        source = source_cls()
         try:
-            with source_cls() as source:
+            try:
                 fetched = source.fetch_markets(limit=limit)
-            snapshots.extend(fetched)
-            typer.echo(f"Fetched {len(fetched)} {name} markets.")
-        except MarketDataError as exc:
-            failures.append(str(exc))
+            except MarketDataError as exc:
+                failures.append(str(exc))
+            else:
+                snapshots.extend(fetched)
+                typer.echo(f"Fetched {len(fetched)} {name} markets.")
+        finally:
+            try:
+                source.close()
+            except Exception as exc:  # pragma: no cover - defensive cleanup path
+                failures.append(f"[{name}] Could not close data source cleanly: {exc}")
 
     if not snapshots:
         # Total failure: surface a clear, non-traceback error.
@@ -202,7 +209,9 @@ def _load_current_market_inputs(
     polymarket_path = fixtures / "polymarket_markets_sample.json"
     kalshi_path = fixtures / "kalshi_markets_sample.json"
     polymarket_payloads = _read_required_json_list(polymarket_path)
+    _require_any_key(polymarket_payloads, polymarket_path, ("id", "conditionId"))
     kalshi_payloads = _read_required_json_list(kalshi_path)
+    _require_any_key(kalshi_payloads, kalshi_path, ("ticker",))
     markets = [
         *[normalize_polymarket_market(payload) for payload in polymarket_payloads],
         *[normalize_kalshi_market(payload) for payload in kalshi_payloads],
@@ -270,7 +279,21 @@ def _parse_json_list(path: Path) -> list[dict[str, Any]]:
         raise typer.BadParameter(
             f"{path} must contain a JSON list or object with a markets list."
         )
-    return [row for row in payload if isinstance(row, dict)]
+    rows: list[dict[str, Any]] = []
+    for index, row in enumerate(payload):
+        if not isinstance(row, dict):
+            raise typer.BadParameter(f"{path} row {index} must be a JSON object.")
+        rows.append(row)
+    return rows
+
+
+def _require_any_key(
+    rows: list[dict[str, Any]], path: Path, keys: tuple[str, ...]
+) -> None:
+    for index, row in enumerate(rows):
+        if not any(row.get(key) for key in keys):
+            joined = "/".join(keys)
+            raise typer.BadParameter(f"Missing required {joined} in {path} row {index}.")
 
 
 def _write_json(path: Path, payload: Any) -> Path:

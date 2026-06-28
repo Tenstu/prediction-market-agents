@@ -158,6 +158,56 @@ def test_unexpected_payload_shape_is_wrapped(source_cls, base_url):
         source.fetch_markets(limit=1)
 
 
+@pytest.mark.parametrize(
+    "source_cls, base_url, payload",
+    [
+        (PolymarketDataSource, "https://gamma-api.polymarket.com", ["not an object"]),
+        (
+            KalshiDataSource,
+            "https://external-api.kalshi.com/trade-api/v2",
+            {"markets": ["not an object"]},
+        ),
+    ],
+)
+def test_non_object_market_rows_are_rejected(source_cls, base_url, payload):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=payload)
+
+    source = source_cls(client=_client(handler), base_url=base_url)
+    with pytest.raises(DataSourceInvalidPayload) as exc_info:
+        source.fetch_markets(limit=1)
+    assert "row 0" in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "source_cls, base_url, payload, expected",
+    [
+        (
+            PolymarketDataSource,
+            "https://gamma-api.polymarket.com",
+            [{"question": "Missing identifiers?"}],
+            "id/conditionId",
+        ),
+        (
+            KalshiDataSource,
+            "https://external-api.kalshi.com/trade-api/v2",
+            {"markets": [{"title": "Missing ticker?"}]},
+            "ticker",
+        ),
+    ],
+)
+def test_market_rows_missing_provider_identifiers_are_rejected(
+    source_cls, base_url, payload, expected
+):
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=payload)
+
+    source = source_cls(client=_client(handler), base_url=base_url)
+    with pytest.raises(DataSourceInvalidPayload) as exc_info:
+        source.fetch_markets(limit=1)
+    assert expected in str(exc_info.value)
+
+
 def test_connection_error_is_wrapped_as_http_error():
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("no route", request=request)

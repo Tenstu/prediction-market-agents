@@ -68,5 +68,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -e ".[dev]"
       - name: Live fetch (read-only, no key)
+        continue-on-error: true
         run: |
           python -m predmarket.cli fetch --exchange all --limit 20 --out examples/outputs/live_snapshot.json

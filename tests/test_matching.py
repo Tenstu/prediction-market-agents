@@ -316,6 +316,26 @@ def test_mismatch_requires_different_exchanges():
     assert mismatches == []
 
 
+def test_close_time_z_vs_utc_offset_are_compatible():
+    """Z and +00:00 close times must compare as the same instant (no TypeError)."""
+    pm = _market(
+        "polymarket", "pm-1",
+        "Will the event happen?",
+        close_time="2026-12-31T00:00:00Z",
+    )
+    kx = _market(
+        "kalshi", "KX-1",
+        "Will the event happen?",
+        close_time="2026-12-31T00:00:00+00:00",
+    )
+
+    pairs = MarketMatcher().find_pairs([pm], [kx])
+
+    assert len(pairs) == 1
+    assert pairs[0].close_time_compatible is True
+    assert pairs[0].match_confidence == Decimal("1.00")
+
+
 # ---------------------------------------------------------------------------
 # Scoring integration tests
 # ---------------------------------------------------------------------------

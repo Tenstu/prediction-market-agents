@@ -25,23 +25,77 @@ def _snapshot(market_id: str, exchange: str) -> MarketSnapshot:
     )
 
 
+class _RealLikeSource:
+    """Mimics the real adapter contract: __init__ + fetch_markets + close, no context manager."""
+
+    def __init__(self, markets, exc=None):
+        self._markets = markets
+        self._exc = exc
+        self.closed = False
+
+    def fetch_markets(self, limit: int = 20):
+        if self._exc:
+            raise self._exc
+        return list(self._markets)
+
+    def close(self):
+        self.closed = True
+
+
 class _StubSource:
-    """Minimal adapter stub: yields canned markets or raises a MarketDataError."""
+    """Minimal adapter stub: yields canned markets or raises from fetch_markets."""
 
     def __init__(self, markets, exc=None):
         self._markets = markets
         self._exc = exc
 
-    def __enter__(self):
+    def fetch_markets(self, limit: int = 20):
         if self._exc:
             raise self._exc
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
-    def fetch_markets(self, limit: int = 20):
         return list(self._markets)
+
+    def close(self):
+        pass
+
+
+class _CloseRaisesSource(_StubSource):
+    def close(self):
+        raise RuntimeError("close failed")
+
+
+def test_fetch_uses_real_adapter_contract_without_context_manager(tmp_path):
+    out = tmp_path / "live_snapshot.json"
+    source = _RealLikeSource([_snapshot("pm-1", "polymarket")])
+
+    with patch("predmarket.cli.PolymarketDataSource", lambda: source):
+        result = CliRunner().invoke(
+            app, ["fetch", "--exchange", "polymarket", "--limit", "5", "--out", str(out)]
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "Traceback" not in result.output
+    assert source.closed is True
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert len(payload) == 1
+
+
+def test_fetch_real_adapter_error_is_handled_and_closed(tmp_path):
+    out = tmp_path / "live_snapshot.json"
+    source = _RealLikeSource(
+        [],
+        exc=DataSourceHttpError(
+            "Polymarket returned HTTP 503.", status_code=503, exchange="polymarket"
+        ),
+    )
+
+    with patch("predmarket.cli.PolymarketDataSource", lambda: source):
+        result = CliRunner().invoke(
+            app, ["fetch", "--exchange", "polymarket", "--limit", "5", "--out", str(out)]
+        )
+
+    assert result.exit_code == 1, result.output
+    assert "Traceback" not in result.output
+    assert source.closed is True
 
 
 def test_demo_command_generates_snapshot_signals_decisions_and_report(tmp_path):
@@ -229,6 +283,44 @@ def test_demo_strict_fails_on_empty_required_fixture(tmp_path):
     assert "Required fixture is empty" in result.output
 
 
+def test_demo_strict_fails_on_non_object_fixture_row(tmp_path):
+    fixtures = tmp_path / "fixtures"
+    fixtures.mkdir()
+    (fixtures / "polymarket_markets_sample.json").write_text(
+        json.dumps(["not an object"]), encoding="utf-8"
+    )
+    (fixtures / "kalshi_markets_sample.json").write_text(
+        json.dumps([{"ticker": "KX-1", "title": "x", "status": "open"}]),
+        encoding="utf-8",
+    )
+    outputs = tmp_path / "outputs"
+
+    result = CliRunner().invoke(app, ["demo", "--fixtures", str(fixtures), "--out", str(outputs)])
+
+    assert result.exit_code != 0
+    assert "row 0 must be a JSON object" in result.output
+    assert "Traceback" not in result.output
+
+
+def test_demo_strict_fails_on_missing_fixture_identifier(tmp_path):
+    fixtures = tmp_path / "fixtures"
+    fixtures.mkdir()
+    (fixtures / "polymarket_markets_sample.json").write_text(
+        json.dumps([{"question": "Missing id?"}]), encoding="utf-8"
+    )
+    (fixtures / "kalshi_markets_sample.json").write_text(
+        json.dumps([{"ticker": "KX-1", "title": "x", "status": "open"}]),
+        encoding="utf-8",
+    )
+    outputs = tmp_path / "outputs"
+
+    result = CliRunner().invoke(app, ["demo", "--fixtures", str(fixtures), "--out", str(outputs)])
+
+    assert result.exit_code != 0
+    assert "required id/conditionId" in result.output
+    assert "Traceback" not in result.output
+
+
 def test_demo_optional_previous_snapshot_can_be_absent(tmp_path):
     """The baseline snapshot is optional; only current fixtures are required."""
     fixtures = tmp_path / "fixtures"
@@ -292,6 +384,22 @@ def test_fetch_partial_failure_writes_successes_and_warns(tmp_path):
     assert len(payload) == 1 and payload[0]["exchange"] == "polymarket"
     assert "Kalshi returned HTTP 503" in result.output
     assert "Traceback" not in result.output
+
+
+def test_fetch_cleanup_failure_warns_without_losing_success(tmp_path):
+    out = tmp_path / "live_snapshot.json"
+    poly_stub = _CloseRaisesSource([_snapshot("pm-1", "polymarket")])
+
+    with patch("predmarket.cli.PolymarketDataSource", lambda: poly_stub):
+        result = CliRunner().invoke(
+            app, ["fetch", "--exchange", "polymarket", "--limit", "5", "--out", str(out)]
+        )
+
+    assert result.exit_code == 0, result.output
+    assert "Could not close data source cleanly" in result.output
+    assert "Traceback" not in result.output
+    payload = json.loads(out.read_text(encoding="utf-8"))
+    assert len(payload) == 1
 
 
 def test_fetch_total_failure_exits_nonzero_without_traceback(tmp_path):
