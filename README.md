@@ -24,6 +24,56 @@ Educational and research use only. This repository does not trade, sign requests
 - Produces a deterministic `AgentDecision` JSON object: `watch`, `investigate`, or `ignore`.
 - Runs a fixture-first offline demo so tests and examples never depend on live API availability.
 
+## Quick Start From Fresh Clone
+
+This section is the full new-user path: clone, create a virtual environment,
+install, and verify the CLI. It needs **no API key and no network** beyond the
+one-time package install and the `git clone`.
+
+Prerequisites: Python **3.11+**, `git`, and a shell — `PowerShell` on Windows
+or `bash` on macOS/Linux.
+
+### Windows (PowerShell)
+
+```powershell
+git clone https://github.com/Tenstu/prediction-market-agents.git
+cd prediction-market-agents
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+predmarket --help
+```
+
+### macOS / Linux (bash)
+
+```bash
+git clone https://github.com/Tenstu/prediction-market-agents.git
+cd prediction-market-agents
+python3.11 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+predmarket --help
+```
+
+The editable install (`pip install -e ".[dev]"`) also exposes a `predmarket`
+console script, so `predmarket ...` and `python -m predmarket.cli ...` are
+equivalent. The rest of this README and the docs use the `python -m
+predmarket.cli` form, since it works even before the console script is on
+`PATH`.
+
+### Run the offline demo (no key, no network)
+
+```powershell
+python -m predmarket.cli demo --fixtures examples/fixtures --out examples/outputs
+```
+
+This regenerates four deterministic artifacts in `examples/outputs/`:
+`market_snapshot.json`, `signals.json`, `agent_decision.json`, and `report.md`.
+See the [5-Minute Reviewer Path](#5-minute-reviewer-path) below for the full
+verify flow.
+
 ## 5-Minute Reviewer Path
 
 ```powershell
@@ -67,6 +117,33 @@ equivalent and produces the same artifact shapes.
 ```powershell
 # Optional and networked; allowed to fail cleanly on restricted networks.
 python -m predmarket.cli fetch --exchange all --limit 20 --out examples/outputs/live_snapshot.json
+```
+
+## Configuration
+
+The fixture-first `demo` and the full test suite **ignore live API
+configuration entirely** — they never read these variables. The settings below
+only affect the optional, networked `predmarket fetch` command.
+
+`.env.example` is a **template**, not an auto-loaded file. Copying it to `.env`
+has no effect on its own: the CLI reads variables from the process environment
+via `os.getenv(...)` in `src/predmarket/config.py`. There is no `python-dotenv`
+dependency and no silent environment loading, by design.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `PREDMARKET_HTTP_TIMEOUT` | `10` | Per-request HTTP timeout (seconds) for live `fetch`. |
+| `PREDMARKET_POLYMARKET_BASE_URL` | `https://gamma-api.polymarket.com` | Polymarket Gamma base URL for live `fetch`. |
+| `PREDMARKET_KALSHI_BASE_URL` | `https://external-api.kalshi.com/trade-api/v2` | Kalshi public market-data base URL for live `fetch`. |
+
+Set them manually in your shell before running `fetch`:
+
+```powershell
+$env:PREDMARKET_HTTP_TIMEOUT = "10"
+```
+
+```bash
+export PREDMARKET_HTTP_TIMEOUT=10
 ```
 
 ## Harness Guarantees
@@ -203,6 +280,38 @@ The `MismatchDetector` then evaluates each matched pair:
 This is a **read-only audit signal**, not an arbitrage recommendation. The
 judge adds "Verify event definitions match across exchanges" to the
 next-actions list when a mismatch is detected.
+
+## Troubleshooting
+
+- **`predmarket: command not found`** — the console script is not on `PATH`.
+  Either activate the virtualenv first (`.venv\Scripts\Activate.ps1` /
+  `source .venv/bin/activate`) or use the equivalent `python -m predmarket.cli
+  ...`, which works without the console script.
+- **`predmarket` installs but demo needs a key** — it does not. The default
+  `demo` command is fully offline and fixture-based; only the optional `fetch`
+  command is networked. If `fetch` fails on a restricted network, that is
+  expected and non-blocking — the offline demo is the authoritative review path.
+- **Python version mismatch / `pip install` fails** — this project requires
+  Python **3.11+** (`requires-python = ">=3.11"`). Confirm with `python
+  --version` and create the venv against an explicit interpreter (`py -3.11` on
+  Windows, `python3.11` on macOS/Linux).
+- **Virtualenv activation did nothing** — on PowerShell, a locked-down
+  execution policy blocks `Activate.ps1`. Either run
+  `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once, or use
+  `.\.venv\Scripts\Activate.ps1` from an elevated shell, or skip activation and
+  call the venv Python directly (`.venv\Scripts\python.exe`).
+- **`pytest` fails with a `PermissionError` on the OS temp directory
+  (Windows)** — this is an environment ACL issue, not a project bug. Run the
+  suite against a repo-local, gitignored basetemp instead:
+
+  ```powershell
+  if (!(Test-Path ".pytest_tmp")) { New-Item -ItemType Directory -Path ".pytest_tmp" | Out-Null }
+  python -B -m pytest -q -p no:cacheprovider --basetemp=.pytest_tmp/pytest-review
+  ```
+
+- **`.env` does not seem to take effect** — correct by design. `.env` is a
+  template; see [Configuration](#configuration). Export the variables in your
+  shell, or copy the values into your environment manually.
 
 ## Author / Resume
 

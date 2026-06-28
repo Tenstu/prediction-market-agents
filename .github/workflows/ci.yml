@@ -5,6 +5,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 # Default job: offline, no API key, deterministic. This is the guarantee badge.
 jobs:
@@ -36,6 +37,19 @@ jobs:
       # regression contract (tests/test_golden_demo.py).
       - name: Test (pytest, offline)
         run: python -B -m pytest -p no:cacheprovider
+
+      # Whitespace errors (trailing whitespace / conflict markers / mixed
+      # indentation) must not land on main. Git's own check is the source of
+      # truth; LF/CRLF working-copy warnings on Windows are not failures.
+      - name: Whitespace check
+        run: git diff --check
+
+      # The offline demo must regenerate the 4 deterministic artifacts. Writes
+      # to a throwaway path (gitignored) — CI runs on ubuntu-latest where the
+      # OS temp dir is fine, so .pytest_tmp/ (a Windows-only workaround) is not
+      # used here.
+      - name: Offline demo smoke
+        run: python -m predmarket.cli demo --fixtures examples/fixtures --out .pytest_tmp/ci-demo
 
   # Optional live smoke. Manual only; never blocks PRs. Allowed to fail on
   # restricted networks and must not traceback.

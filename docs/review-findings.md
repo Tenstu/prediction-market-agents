@@ -25,7 +25,7 @@ Verification result:
 
 | Check | Result | Notes |
 | --- | --- | --- |
-| Test suite with ignored local basetemp | Pass: 37 passed | `.pytest_tmp/pytest-review` is ignored and avoids OS temp ACL issues. |
+| Test suite with ignored local basetemp | Pass | `.pytest_tmp/pytest-review` is ignored and avoids OS temp ACL issues. The exact pass count is omitted intentionally to avoid doc drift; run the suite for the current number. |
 | `ruff` | Pass | `All checks passed!` |
 | `git diff --check` | Pass | Only line-ending warnings were reported by git on Windows. |
 | Plain pytest using OS temp | Environment failure | This machine has `PermissionError` on `C:\Users\zl\AppData\Local\Temp\pytest-of-zl`; use the local basetemp command above for review verification. |
@@ -45,14 +45,22 @@ offline CI.
 
 ### Minor / Publication Readiness
 
-#### ~~M1: README badge and package author still use placeholders~~ **Resolved 2026-06-26**
+#### ~~M1: README badge, package author, and LICENSE still use placeholders~~ **Resolved 2026-06-28**
 
 What: `README.md` used `github.com/your-name/prediction-market-agents` in the CI
-badge and `pyproject.toml` had `authors = [{ name = "Your Name" }]`.
+badge, `pyproject.toml` had `authors = [{ name = "Your Name" }]`, and `LICENSE`
+read `Copyright (c) 2026 Your Name`.
 
-Fix applied: replaced both with `Tenstu`.
+Fix applied: replaced all three with `Tenstu`.
 
-Verify: `README.md` line 4 and `pyproject.toml` line 12 now reference `Tenstu`.
+History note: this finding was first marked "Resolved 2026-06-26" after fixing
+the README badge and `pyproject.toml`, but `LICENSE` was missed at that time
+and the finding was closed too early. `LICENSE` was corrected to `Tenstu` on
+2026-06-28 as part of the verification/onboarding hardening plan; the finding
+is now genuinely resolved.
+
+Verify: `README.md` line 4, `pyproject.toml` line 12, and `LICENSE` line 3 all
+reference `Tenstu`.
 
 #### M2: Local review verification should avoid the OS temp directory
 
@@ -100,9 +108,10 @@ when network access is available.
 
 ## Current Review Decision
 
-M1 (publication placeholders) is resolved. The remaining minor findings (M2:
-local Windows basetemp workaround; M3: live fetch best-effort) are environment
-or scope notes, not publication blockers.
+M1 (publication placeholders, including `LICENSE`) is resolved as of
+2026-06-28. The remaining minor findings (M2: local Windows basetemp
+workaround; M3: live fetch best-effort) are environment or scope notes, not
+publication blockers.
 
 The implementation surface is reviewable and technically healthy. The tree is
 publish-ready after deciding whether to keep `skills/predmarket-review-flow/`

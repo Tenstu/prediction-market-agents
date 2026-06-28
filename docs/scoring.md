@@ -11,7 +11,7 @@ git clone <repo> && cd prediction-market-agents
 python -m pip install -e ".[dev]"
 
 # 1. Reproducibility + offline-safe + no-traceback, one command
-python -B -m pytest -p no:cacheprovider            # 61 passed, no network, no key
+python -B -m pytest -p no:cacheprovider            # offline, no network, no key
 
 # 2. Lint clean
 python -m ruff check .                              # All checks passed
