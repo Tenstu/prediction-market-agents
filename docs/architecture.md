@@ -8,6 +8,7 @@ flowchart LR
   B --> C["Analyze"]
   C --> D["Agent judge"]
   D --> E["Reports"]
+  C --> S["Storage sidecar"]
   F["Fixtures"] --> B
 ```
 
@@ -18,6 +19,7 @@ flowchart LR
 - `analysis/`: value filters, probability tracking, anomaly detection, and scoring.
 - `agents/`: prompt builder and deterministic structured judge.
 - `reports/`: Markdown report rendering.
+- `storage.py`: opt-in local manifest + JSONL run evidence capture.
 - `cli.py`: fixture-first demo entrypoint.
 
 ## First-Version Scope
@@ -26,6 +28,8 @@ The MVP is intentionally not a full multi-agent trading system. It borrows three
 
 1. Separate data gathering, analysis, and decision layers.
 2. Keep reasoning output structured and inspectable.
-3. Treat risk flags separately from positive market signals.
+3. Treat risk flags separately from audit signals.
 
-Future work can add WebSocket streaming, market similarity matching, richer historical storage, and optional LLM structured output.
+Future work can add WebSocket streaming, richer storage querying/backtesting,
+and optional LLM structured output. Those extensions should remain opt-in,
+read-only, and outside the default offline demo contract.

@@ -12,5 +12,19 @@
     "volume24hr": "1200",
     "volumeNum": "20000",
     "liquidityNum": "3000"
+  },
+  {
+    "id": "pm-agi-2027",
+    "conditionId": "cond-agi-2027",
+    "question": "Will AI reach AGI by 2027?",
+    "category": "Technology",
+    "active": true,
+    "closed": false,
+    "endDate": "2027-12-31T00:00:00Z",
+    "outcomes": "[\"Yes\", \"No\"]",
+    "outcomePrices": "[\"0.35\", \"0.65\"]",
+    "volume24hr": "800",
+    "volumeNum": "12000",
+    "liquidityNum": "1500"
   }
 ]

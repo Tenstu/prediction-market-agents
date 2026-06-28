@@ -11,7 +11,7 @@ git clone <repo> && cd prediction-market-agents
 python -m pip install -e ".[dev]"
 
 # 1. Reproducibility + offline-safe + no-traceback, one command
-python -B -m pytest -p no:cacheprovider            # 37 passed, no network, no key
+python -B -m pytest -p no:cacheprovider            # 61 passed, no network, no key
 
 # 2. Lint clean
 python -m ruff check .                              # All checks passed
@@ -41,6 +41,8 @@ python -B -m pytest -q -p no:cacheprovider --basetemp=.pytest_tmp/pytest-review
 | **Offline safety** | Default suite needs no network or key | CI runs the full suite with no secrets; `fetch` is optional. |
 | **Code quality** | Typed, linted, idiomatic | `python -m ruff check .`; type hints throughout `src/predmarket/`. |
 | **Scope discipline** | No trading surface, honest roadmap | `docs/api_sources.md` boundary; Roadmap section in `README.md`. |
+| **Cross-exchange audit** | Same-event matching and mismatch suppression | `src/predmarket/analysis/matching.py`; `tests/test_matching.py`; generated report section `Cross-Exchange Mismatches`. |
+| **Storage MVP** | Opt-in local evidence capture | `predmarket demo --storage-dir <dir> --run-id <id>` writes `manifest.json` and JSONL artifacts outside the default 4-file demo contract. |
 
 ## Harness Guarantees
 
@@ -62,6 +64,68 @@ project.
 python -m predmarket.cli fetch --exchange all --limit 20 --out examples/outputs/live_snapshot.json
 ```
 
+## Current Signal Scoring
+
+The current signal layer includes `cross_exchange_mismatch` as an implemented
+audit signal. `MarketMatcher` pairs markets across exchanges by title-token
+similarity and a close-time compatibility bonus, then `MismatchDetector` checks
+the absolute "Yes" probability gap.
+
+Mismatch signals are intentionally risk-suppressed:
+
+- ignored when markets are not from different exchanges;
+- ignored when either side is missing a primary probability;
+- ignored when either side has low liquidity (`< 100`);
+- ignored when either side has a wide spread (`> 0.15`);
+- scored as a bounded `+0.15` signal bonus when it passes those filters.
+
+The resulting label, for example
+`cross_exchange_mismatch:polymarket=0.35|kalshi=0.55|gap=0.20`, is an
+`investigate/watch` audit flag. It is not arbitrage advice and never triggers
+orders, wallets, request signing, or portfolio actions.
+
+## Storage MVP
+
+Historical run capture is implemented as an explicit local storage option on
+the offline `demo` command:
+
+```powershell
+python -m predmarket.cli demo `
+  --fixtures examples/fixtures `
+  --out examples/outputs `
+  --storage-dir .pytest_tmp/storage-review `
+  --run-id reviewer-demo
+```
+
+This does not change the default demo's four golden artifacts:
+
+- `market_snapshot.json`
+- `signals.json`
+- `agent_decision.json`
+- `report.md`
+
+When `--storage-dir` is provided, the command additionally writes:
+
+```text
+<storage-dir>/<run_id>/
+  manifest.json
+  jsonl/
+    raw.jsonl
+    normalized.jsonl
+    signals.jsonl
+    decisions.jsonl
+    matched_pairs.jsonl
+    mismatches.jsonl
+```
+
+The manifest records `schema_version`, `run_id`, `source`, artifact paths, and
+per-artifact counts. JSONL rows are local audit evidence only: raw fixture rows,
+normalized snapshots, scored signals, structured judge decisions, matched pairs,
+and mismatch records. `matched_pairs` and `mismatches` are written directly from
+`MatchedMarketPair` and `CrossExchangeMismatch` objects, not reconstructed from
+signal labels or Markdown output. The storage layer does not call live APIs,
+trade, sign requests, manage wallets, or produce financial advice.
+
 ## What This Project Is Not
 
 - Not a trading bot. No order placement, request signing, wallets, or portfolio
@@ -74,8 +138,5 @@ python -m predmarket.cli fetch --exchange all --limit 20 --out examples/outputs/
 
 These are future capabilities. They appear here, not as claimed features:
 
-- `cross_exchange_mismatch` detection between Polymarket and Kalshi on the same
-  underlying event.
 - WebSocket streaming snapshot ingestion.
 - Optional LLM-backed judge producing structured `AgentDecision` output.
-- Historical snapshot storage for richer backtesting of the signal layer.

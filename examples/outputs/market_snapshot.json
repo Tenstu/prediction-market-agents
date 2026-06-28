@@ -48,6 +48,54 @@
     }
   },
   {
+    "exchange": "polymarket",
+    "market_id": "pm-agi-2027",
+    "event_id": "cond-agi-2027",
+    "title": "Will AI reach AGI by 2027?",
+    "category": "Technology",
+    "status": "open",
+    "close_time": "2027-12-31T00:00:00Z",
+    "outcomes": [
+      {
+        "outcome_id": "pm-agi-2027:Yes",
+        "name": "Yes",
+        "probability": "0.35",
+        "best_bid": null,
+        "best_ask": null,
+        "last_price": "0.35",
+        "spread": null,
+        "timestamp": null
+      },
+      {
+        "outcome_id": "pm-agi-2027:No",
+        "name": "No",
+        "probability": "0.65",
+        "best_bid": null,
+        "best_ask": null,
+        "last_price": "0.65",
+        "spread": null,
+        "timestamp": null
+      }
+    ],
+    "volume_24h": "800",
+    "total_volume": "12000",
+    "liquidity": "1500",
+    "raw": {
+      "id": "pm-agi-2027",
+      "conditionId": "cond-agi-2027",
+      "question": "Will AI reach AGI by 2027?",
+      "category": "Technology",
+      "active": true,
+      "closed": false,
+      "endDate": "2027-12-31T00:00:00Z",
+      "outcomes": "[\"Yes\", \"No\"]",
+      "outcomePrices": "[\"0.35\", \"0.65\"]",
+      "volume24hr": "800",
+      "volumeNum": "12000",
+      "liquidityNum": "1500"
+    }
+  },
+  {
     "exchange": "kalshi",
     "market_id": "KX-FEDCUT-26JUL",
     "event_id": "KX-FEDCUT",
@@ -93,6 +141,54 @@
       "volume_24h": 950,
       "volume": 4100,
       "liquidity_dollars": "2200"
+    }
+  },
+  {
+    "exchange": "kalshi",
+    "market_id": "KX-AGI-2027",
+    "event_id": "KX-AGI",
+    "title": "Will AI reach AGI by 2027?",
+    "category": "Technology",
+    "status": "open",
+    "close_time": "2027-12-31T00:00:00Z",
+    "outcomes": [
+      {
+        "outcome_id": "KX-AGI-2027:YES",
+        "name": "Yes",
+        "probability": "0.55",
+        "best_bid": "0.51",
+        "best_ask": "0.59",
+        "last_price": "0.55",
+        "spread": "0.08",
+        "timestamp": null
+      },
+      {
+        "outcome_id": "KX-AGI-2027:NO",
+        "name": "No",
+        "probability": "0.45",
+        "best_bid": "0.41",
+        "best_ask": "0.49",
+        "last_price": "0.45",
+        "spread": "0.08",
+        "timestamp": null
+      }
+    ],
+    "volume_24h": "600",
+    "total_volume": "8000",
+    "liquidity": "1800",
+    "raw": {
+      "ticker": "KX-AGI-2027",
+      "event_ticker": "KX-AGI",
+      "title": "Will AI reach AGI by 2027?",
+      "category": "Technology",
+      "status": "open",
+      "close_time": "2027-12-31T00:00:00Z",
+      "yes_bid_dollars": "0.51",
+      "yes_ask_dollars": "0.59",
+      "last_price_dollars": "0.55",
+      "volume_24h": 600,
+      "volume": 8000,
+      "liquidity_dollars": "1800"
     }
   }
 ]

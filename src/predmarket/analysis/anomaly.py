@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from predmarket.analysis.probability_tracker import track_probability_changes
-from predmarket.models import MarketSnapshot
+from predmarket.models import CrossExchangeMismatch, MarketSnapshot
 
 
 @dataclass(frozen=True)
@@ -19,6 +19,7 @@ def detect_anomalies(
     current: MarketSnapshot,
     previous: MarketSnapshot | None = None,
     config: AnomalyConfig | None = None,
+    mismatch_pairs: list[CrossExchangeMismatch] | None = None,
 ) -> list[str]:
     config = config or AnomalyConfig()
     anomalies: list[str] = []
@@ -39,6 +40,15 @@ def detect_anomalies(
 
     if current.liquidity is not None and current.liquidity < config.low_liquidity:
         anomalies.append("low_liquidity")
+
+    if mismatch_pairs:
+        for mismatch in mismatch_pairs:
+            if current.market_id in {
+                mismatch.pair.left.market_id,
+                mismatch.pair.right.market_id,
+            }:
+                anomalies.append(mismatch.signal_label)
+                break
 
     return anomalies
 

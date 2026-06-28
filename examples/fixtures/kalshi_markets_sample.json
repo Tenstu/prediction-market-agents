@@ -12,5 +12,19 @@
     "volume_24h": 950,
     "volume": 4100,
     "liquidity_dollars": "2200"
+  },
+  {
+    "ticker": "KX-AGI-2027",
+    "event_ticker": "KX-AGI",
+    "title": "Will AI reach AGI by 2027?",
+    "category": "Technology",
+    "status": "open",
+    "close_time": "2027-12-31T00:00:00Z",
+    "yes_bid_dollars": "0.51",
+    "yes_ask_dollars": "0.59",
+    "last_price_dollars": "0.55",
+    "volume_24h": 600,
+    "volume": 8000,
+    "liquidity_dollars": "1800"
   }
 ]

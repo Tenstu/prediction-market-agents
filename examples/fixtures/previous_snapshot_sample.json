@@ -6,6 +6,7 @@
     "title": "Will the Fed cut rates by July 2026?",
     "category": "Economics",
     "status": "open",
+    "close_time": "2026-07-31T00:00:00Z",
     "volume_24h": "300",
     "total_volume": "18000",
     "liquidity": "2800",
@@ -31,6 +32,7 @@
     "title": "Fed cuts rates by July 2026?",
     "category": "Economics",
     "status": "open",
+    "close_time": "2026-07-31T00:00:00Z",
     "volume_24h": "200",
     "total_volume": "3500",
     "liquidity": "2100",
@@ -52,6 +54,64 @@
         "best_ask": "0.50",
         "last_price": "0.48",
         "spread": "0.04"
+      }
+    ]
+  },
+  {
+    "exchange": "polymarket",
+    "market_id": "pm-agi-2027",
+    "event_id": "cond-agi-2027",
+    "title": "Will AI reach AGI by 2027?",
+    "category": "Technology",
+    "status": "open",
+    "close_time": "2027-12-31T00:00:00Z",
+    "volume_24h": "500",
+    "total_volume": "11000",
+    "liquidity": "1400",
+    "outcomes": [
+      {
+        "outcome_id": "pm-agi-2027:Yes",
+        "name": "Yes",
+        "probability": "0.33",
+        "last_price": "0.33"
+      },
+      {
+        "outcome_id": "pm-agi-2027:No",
+        "name": "No",
+        "probability": "0.67",
+        "last_price": "0.67"
+      }
+    ]
+  },
+  {
+    "exchange": "kalshi",
+    "market_id": "KX-AGI-2027",
+    "event_id": "KX-AGI",
+    "title": "Will AI reach AGI by 2027?",
+    "category": "Technology",
+    "status": "open",
+    "close_time": "2027-12-31T00:00:00Z",
+    "volume_24h": "400",
+    "total_volume": "7500",
+    "liquidity": "1700",
+    "outcomes": [
+      {
+        "outcome_id": "KX-AGI-2027:YES",
+        "name": "Yes",
+        "probability": "0.54",
+        "best_bid": "0.50",
+        "best_ask": "0.58",
+        "last_price": "0.54",
+        "spread": "0.08"
+      },
+      {
+        "outcome_id": "KX-AGI-2027:NO",
+        "name": "No",
+        "probability": "0.46",
+        "best_bid": "0.42",
+        "best_ask": "0.50",
+        "last_price": "0.46",
+        "spread": "0.08"
       }
     ]
   }

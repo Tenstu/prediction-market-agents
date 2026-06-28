@@ -37,9 +37,29 @@
   "decision": "watch | investigate | ignore",
   "confidence": "0.82",
   "summary": "2 signals and 1 risk flags for ...",
-  "bull_case": "Positive signals include probability_jump.",
+  "bull_case": "Audit signals include probability_jump.",
   "bear_case": "Risk flags include wide_spread.",
   "risk_notes": ["wide_spread"],
   "next_actions": ["Compare related markets"]
 }
 ```
+
+## Storage Run MVP
+
+Opt-in local storage writes one run directory per `run_id`:
+
+```text
+<storage-dir>/<run_id>/
+  manifest.json
+  jsonl/raw.jsonl
+  jsonl/normalized.jsonl
+  jsonl/signals.jsonl
+  jsonl/decisions.jsonl
+  jsonl/matched_pairs.jsonl
+  jsonl/mismatches.jsonl
+```
+
+`manifest.json` records `schema_version`, `run_id`, `source`, artifact paths,
+and row counts. JSONL rows are UTF-8 and newline-delimited. Pydantic models are
+serialized with `model_dump(mode="json")`, so decimals remain JSON strings
+rather than floats.

@@ -43,6 +43,9 @@ class RuleBasedJudge:
 
     def _next_actions(self, signal: MarketSignal) -> list[str]:
         actions: list[str] = []
+        has_mismatch = any("cross_exchange_mismatch" in s for s in signal.signals)
+        if has_mismatch:
+            actions.append("Verify event definitions match across exchanges")
         if signal.signals:
             actions.extend(["Compare related markets", "Check latest news catalyst"])
         if "low_liquidity" in signal.risk_flags:

@@ -1,5 +1,6 @@
 import json
 from decimal import Decimal
+from pathlib import Path
 from unittest.mock import patch
 
 import pytest
@@ -117,6 +118,66 @@ def test_demo_command_generates_snapshot_signals_decisions_and_report(tmp_path):
     assert signals[0]["market_id"] == "pm-fed"
     assert decisions[0]["decision"] in {"watch", "investigate", "ignore"}
     assert "Prediction Market Signal Report" in (outputs / "report.md").read_text(encoding="utf-8")
+
+
+def test_demo_command_can_write_opt_in_storage_run_without_changing_output_set(tmp_path):
+    fixtures = Path(__file__).resolve().parents[1] / "examples" / "fixtures"
+    outputs = tmp_path / "outputs"
+    storage = tmp_path / "storage"
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "demo",
+            "--fixtures",
+            str(fixtures),
+            "--out",
+            str(outputs),
+            "--storage-dir",
+            str(storage),
+            "--run-id",
+            "cli-demo-run",
+        ],
+    )
+
+    assert result.exit_code == 0, result.output
+    assert {path.name for path in outputs.iterdir()} == {
+        "market_snapshot.json",
+        "signals.json",
+        "agent_decision.json",
+        "report.md",
+    }
+    manifest = json.loads(
+        (storage / "cli-demo-run" / "manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest["run_id"] == "cli-demo-run"
+    assert manifest["artifacts"]["raw"] == "jsonl/raw.jsonl"
+    assert manifest["counts"]["matched_pairs"] >= 1
+
+
+def test_demo_storage_rejects_path_like_run_id_without_traceback(tmp_path):
+    fixtures = Path(__file__).resolve().parents[1] / "examples" / "fixtures"
+    outputs = tmp_path / "outputs"
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "demo",
+            "--fixtures",
+            str(fixtures),
+            "--out",
+            str(outputs),
+            "--storage-dir",
+            str(tmp_path / "storage"),
+            "--run-id",
+            "../escape",
+        ],
+    )
+
+    assert result.exit_code == 1
+    assert "run_id must be a non-empty path segment" in result.output
+    assert "Traceback" not in result.output
+    assert not outputs.exists()
 
 
 # --- Strict fixture loading: bad/missing inputs must fail loudly, never silently empty. ---

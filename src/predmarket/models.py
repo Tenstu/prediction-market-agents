@@ -76,3 +76,21 @@ class MarketSignal(BaseModel):
     risk_flags: list[str] = Field(default_factory=list)
     probability_moves: list[ProbabilityMove] = Field(default_factory=list)
     snapshot: MarketSnapshot
+
+
+class MatchedMarketPair(BaseModel):
+    """A cross-exchange match between two markets representing the same real-world event."""
+
+    left: MarketSnapshot
+    right: MarketSnapshot
+    title_similarity: Decimal
+    close_time_compatible: bool
+    match_confidence: Decimal
+
+
+class CrossExchangeMismatch(BaseModel):
+    """A detected probability gap between matched cross-exchange markets."""
+
+    pair: MatchedMarketPair
+    yes_gap: Decimal
+    signal_label: str

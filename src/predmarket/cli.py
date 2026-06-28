@@ -8,6 +8,7 @@ from typing import Annotated, Any
 import typer
 
 from predmarket.agents.judge import RuleBasedJudge
+from predmarket.analysis.matching import MarketMatcher, MismatchDetector
 from predmarket.analysis.scoring import score_markets
 from predmarket.data_sources.errors import MarketDataError
 from predmarket.data_sources.kalshi import KalshiDataSource
@@ -15,6 +16,13 @@ from predmarket.data_sources.polymarket import PolymarketDataSource
 from predmarket.models import MarketSnapshot
 from predmarket.normalize.mapper import normalize_kalshi_market, normalize_polymarket_market
 from predmarket.reports.render import render_markdown_report
+from predmarket.storage import (
+    StorageRunExistsError,
+    StorageRunIdError,
+    default_run_id,
+    prepare_run_directory,
+    write_run_storage,
+)
 
 app = typer.Typer(help="Prediction market data adapters and signal analysis.", no_args_is_help=True)
 
@@ -38,11 +46,35 @@ def demo(
     out: Annotated[Path, typer.Option(help="Directory where demo outputs will be written.")] = Path(
         "examples/outputs"
     ),
+    storage_dir: Annotated[
+        Path | None,
+        typer.Option(help="Optional local storage root for a manifest + JSONL run record."),
+    ] = None,
+    run_id: Annotated[
+        str | None,
+        typer.Option(help="Optional run id for --storage-dir; generated when omitted."),
+    ] = None,
 ) -> None:
     """Run the deterministic fixture-based analysis demo."""
 
-    output_files = run_demo(fixtures=fixtures, out=out)
+    resolved_run_id = (
+        default_run_id("demo") if storage_dir is not None and run_id is None else run_id
+    )
+    try:
+        if storage_dir is not None and resolved_run_id is not None:
+            prepare_run_directory(storage_dir, resolved_run_id)
+        output_files = run_demo(
+            fixtures=fixtures,
+            out=out,
+            storage_dir=storage_dir,
+            run_id=resolved_run_id,
+        )
+    except (StorageRunExistsError, StorageRunIdError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
     typer.echo(f"Wrote {len(output_files)} demo files to {out}")
+    if storage_dir is not None and resolved_run_id is not None:
+        typer.echo(f"Wrote storage run {resolved_run_id} to {storage_dir / resolved_run_id}")
 
 
 @app.command()
@@ -107,11 +139,22 @@ def fetch(
         typer.echo(f"Warning: {message}", err=True)
 
 
-def run_demo(fixtures: Path, out: Path) -> list[Path]:
+def run_demo(
+    fixtures: Path,
+    out: Path,
+    storage_dir: Path | None = None,
+    run_id: str | None = None,
+) -> list[Path]:
     out.mkdir(parents=True, exist_ok=True)
-    current_markets = _load_current_markets(fixtures)
+    current_markets, raw_rows = _load_current_market_inputs(fixtures)
     previous_markets = _load_previous_markets(fixtures)
-    signals = score_markets(current_markets, previous_markets)
+
+    matcher = MarketMatcher()
+    match_pairs = matcher.find_pairs(current_markets, current_markets)
+    mismatch_detector = MismatchDetector()
+    mismatch_pairs = mismatch_detector.detect(match_pairs)
+
+    signals = score_markets(current_markets, previous_markets, mismatch_pairs=mismatch_pairs)
 
     judge = RuleBasedJudge()
     decisions = {signal.market_id: judge.evaluate(signal) for signal in signals}
@@ -128,22 +171,61 @@ def run_demo(fixtures: Path, out: Path) -> list[Path]:
         _write_json(out / "signals.json", signal_payload),
         _write_json(out / "agent_decision.json", decision_payload),
     ]
-    report = render_markdown_report(signals, decisions)
+    report = render_markdown_report(signals, decisions, mismatches=mismatch_pairs)
     report_path = out / "report.md"
     report_path.write_text(report, encoding="utf-8")
     output_files.append(report_path)
+
+    if storage_dir is not None:
+        write_run_storage(
+            storage_dir,
+            run_id or default_run_id("demo"),
+            source="demo",
+            raw_rows=raw_rows,
+            normalized=current_markets,
+            signals=signals,
+            decisions=decisions,
+            matched_pairs=match_pairs,
+            mismatches=mismatch_pairs,
+        )
+
     return output_files
 
 
 def _load_current_markets(fixtures: Path) -> list[MarketSnapshot]:
+    return _load_current_market_inputs(fixtures)[0]
+
+
+def _load_current_market_inputs(
+    fixtures: Path,
+) -> tuple[list[MarketSnapshot], list[dict[str, Any]]]:
     polymarket_path = fixtures / "polymarket_markets_sample.json"
     kalshi_path = fixtures / "kalshi_markets_sample.json"
     polymarket_payloads = _read_required_json_list(polymarket_path)
     kalshi_payloads = _read_required_json_list(kalshi_path)
-    return [
+    markets = [
         *[normalize_polymarket_market(payload) for payload in polymarket_payloads],
         *[normalize_kalshi_market(payload) for payload in kalshi_payloads],
     ]
+    raw_rows = [
+        *[
+            {
+                "exchange": "polymarket",
+                "source_file": polymarket_path.name,
+                "payload": payload,
+            }
+            for payload in polymarket_payloads
+        ],
+        *[
+            {
+                "exchange": "kalshi",
+                "source_file": kalshi_path.name,
+                "payload": payload,
+            }
+            for payload in kalshi_payloads
+        ],
+    ]
+    return markets, raw_rows
 
 
 def _load_previous_markets(fixtures: Path) -> list[MarketSnapshot]:
